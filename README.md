@@ -9,7 +9,7 @@ Open `index.html` in Chrome or Edge. The 1280×800 panel scales to fit the brows
 ## Modify the prototype
 
 - Replace PNG files in `assets` to change the visible page designs.
-- Edit button text, coordinates, and page flow in `app.js`.
+- Edit introduction-video names, commands, colors and enabled status in `intro-videos.json`; coordinates and other page flow remain in `app.js`.
 - Edit button styling and stage scaling in `styles.css`.
 - See `COMMAND_PROTOCOL_MEMO.md` for the current device addresses, command frames, and official protocol references.
 - Reload `index.html` after saving.
@@ -22,11 +22,11 @@ Action buttons use a continuous multi-stage blend from gray through a pale white
 
 Action controls use first-touch-wins handling. If two action buttons are touched at the same time, only the first touch is accepted; the second is ignored and cannot leave its button stuck red. This prevents conflicting video selections and overlapping device commands.
 
-The 24 introduction-selection buttons retain the six-row, four-column layout in `assets/intro-video-selection.png`. Positions 17–20 are the pink Japanese adult, Japanese adult short, English adult, and children selections. The four enabled blue `予備` buttons occupy positions 21–24. Commands follow position order: with the supplied UDP configuration, the new Japanese adult short button sends `BS_PLAY18`, English adult sends `BS_PLAY19`, children sends `BS_PLAY20`, and spares send `BS_PLAY21` through `BS_PLAY24`. All selections use the shared playback background and show the selected Japanese button name as the playback title.
+The 2026-11-27 introduction screen preserves the six-row, four-column geometry, with 20 orange video buttons and four blue spares. The displayed order is independent of receiver command IDs. The existing receiver IDs are retained for moved videos; Chinese short replaces command 01, Japanese with English subtitles uses 03, and English short uses 19. The preschool button is enabled and sends command 02; confirm the actual receiver-side video assignment. The receiver-side content assignments must be checked before deployment. All enabled selections use the shared playback background and show the selected Japanese title.
 
-Only the last four spare (`予備`) introduction-video buttons, IDs 21–24, can be renamed through `intro-videos.json`. Edit their `ja` and `en` names; buttons 1–20 always use the built-in names, even if their JSON names are changed. The selected playback title follows the spare button's updated Japanese name. Keep the existing JSON structure and all 24 unique `id` values; the ID controls the button position and video command number. Both the bundled JSON and the upload copy in the workspace root use this updated mapping. Replace any older SD-root JSON with the updated copy, and align the receiver's video assignments with positions 18–24.
+All 24 introduction buttons are configurable in `intro-videos.json` (schemaVersion 2). Keep exactly 24 unique IDs (1–24). `id` is the display position, counted left to right, top to bottom. `ja` and `en` are nonempty labels; `commandId` is the receiver video number (1–24), `color` is a six-digit hex color, and `enabled` is a JSON boolean. Set `enabled` to false to disable a button. For example, position 7 (幼児) sends BS_PLAY02. To move a video, swap the content fields between two position IDs (or swap the IDs). JSON array order does not control the screen. Changes take effect on reload/reboot.
 
-To apply spare-button names on the player, upload `intro-videos.json` to the root of the SD storage in DWS (`/sd/intro-videos.json`), then manually reboot the player. At startup, the application first reads `/storage/sd/intro-videos.json`. If that external file is missing, unreadable, or invalid, it loads the `intro-videos.json` bundled with the published HTML site. If neither file can be loaded, the panel safely uses its built-in names. For desktop Chrome or Edge testing, serve this folder from localhost; the browser uses the bundled JSON because it cannot access the player's `/storage/sd` filesystem.
+Upload the revised `intro-videos.json` to the root of SD storage in DWS (`/sd/intro-videos.json`) and reboot if using external configuration. The program first reads `/storage/sd/intro-videos.json`, then falls back to the bundled JSON if missing or invalid, then to built-in defaults. Old name-only JSON files are intentionally rejected to avoid accidentally restoring pre-revision labels. Migrate any customized spare names to the new file. For desktop Chrome or Edge testing, serve the folder from localhost, e.g. `py -m http.server 8000 --bind 127.0.0.1`, and open `http://127.0.0.1:8000/`.
 
 ## Introduction-video UDP command test
 

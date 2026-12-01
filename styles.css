@@ -132,11 +132,16 @@ button {
 }
 
 .intro-button.category-button {
-  --intro-button-color: var(--intro-pink);
+  --intro-button-color: var(--intro-orange);
 }
 
 .intro-button.spare-button {
   --intro-button-color: var(--intro-blue);
+}
+
+.intro-button:disabled .ja,
+.intro-button:disabled .en {
+  opacity: 0.65;
 }
 
 .intro-button .ja {

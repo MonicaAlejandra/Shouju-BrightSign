@@ -216,31 +216,33 @@
     return Boolean(navigationId) && isNavigationAvailable(navigationId);
   }
 
+  // Display order is independent of receiver command IDs (2026-11-27 revision).
+  // Built-in defaults match the revised version-2 JSON configuration.
   var introButtons = [
-    { ja: "しょうゆの不思議", en: "The Wonders of Shoyu" },
-    { ja: "しょうゆっちとしょうゆ工場", en: "Shoyucchi & Factory" },
-    { ja: "世界の食卓を彩る", en: "Coloring the World's Table" },
-    { ja: "英語", en: "English" },
-    { ja: "中国語", en: "Chinese" },
-    { ja: "韓国語", en: "Korean" },
-    { ja: "タイ語", en: "Thai" },
-    { ja: "インドネシア語", en: "Indonesian" },
-    { ja: "ベトナム語", en: "Vietnamese" },
-    { ja: "タガログ語", en: "Tagalog" },
-    { ja: "ドイツ語", en: "German" },
-    { ja: "フランス語", en: "French" },
-    { ja: "イタリア語", en: "Italian" },
-    { ja: "スペイン語", en: "Spanish" },
-    { ja: "ロシア語", en: "Russian" },
-    { ja: "ポルトガル語", en: "Portuguese" },
-    { ja: "大人用（日本語）", en: "Adult (Japanese)" },
-    { ja: "大人用（日本語短編）", en: "Adult (Japanese – Short)" },
-    { ja: "大人用（英語）", en: "Adult (English)" },
-    { ja: "子ども用", en: "Children" },
-    { ja: "予備（1）", en: "Spare (1)", spare: true },
-    { ja: "予備（2）", en: "Spare (2)", spare: true },
-    { ja: "予備（3）", en: "Spare (3)", spare: true },
-    { ja: "予備（4）", en: "Spare (4)", spare: true }
+    { ja: "大人（日本語）", en: "Adult (Japanese)", commandId: 17 },
+    { ja: "英語", en: "English", commandId: 4 },
+    { ja: "子ども", en: "Children", commandId: 20 },
+    { ja: "中国語", en: "Chinese", commandId: 5 },
+    { ja: "大人（短縮）", en: "Adult (Japanese – Short)", commandId: 18 },
+    { ja: "英語（短縮）", en: "English (Short)", commandId: 19 },
+    { ja: "幼児", en: "Preschool children", commandId: 2 },
+    { ja: "中国語（短縮）", en: "Chinese (Short)", commandId: 1 },
+    { ja: "日本語（英語字幕）", en: "Japanese (English subtitles)", commandId: 3 },
+    { ja: "タガログ語", en: "Tagalog", commandId: 10 },
+    { ja: "ドイツ語", en: "German", commandId: 11 },
+    { ja: "フランス語", en: "French", commandId: 12 },
+    { ja: "イタリア語", en: "Italian", commandId: 13 },
+    { ja: "スペイン語", en: "Spanish", commandId: 14 },
+    { ja: "ロシア語", en: "Russian", commandId: 15 },
+    { ja: "ポルトガル語", en: "Portuguese", commandId: 16 },
+    { ja: "韓国語", en: "Korean", commandId: 6 },
+    { ja: "タイ語", en: "Thai", commandId: 7 },
+    { ja: "インドネシア語", en: "Indonesian", commandId: 8 },
+    { ja: "ベトナム語", en: "Vietnamese", commandId: 9 },
+    { ja: "予備（1）", en: "Spare (1)", commandId: 21, spare: true },
+    { ja: "予備（2）", en: "Spare (2)", commandId: 22, spare: true },
+    { ja: "予備（3）", en: "Spare (3)", commandId: 23, spare: true },
+    { ja: "予備（4）", en: "Spare (4)", commandId: 24, spare: true }
   ];
 
   var stage = document.getElementById("stage");
@@ -295,13 +297,17 @@
     var seenIds = {};
     var videos = config && config.videos;
 
+    // Reject old position/name-only files: their labels use the pre-revision layout.
+    if (!config || config.schemaVersion !== 2) {
+      throw new Error("Expected schemaVersion 2; replace the old intro-videos.json.");
+    }
     if (!Array.isArray(videos) || videos.length !== introButtons.length) {
       throw new Error("intro-videos.json must contain exactly " + introButtons.length + " videos.");
     }
 
     for (var index = 0; index < videos.length; index += 1) {
       var video = videos[index];
-      var id = Number(video && video.id);
+      var id = video && video.id;
       var japaneseName = video && typeof video.ja === "string" ? video.ja.trim() : "";
       var englishName = video && typeof video.en === "string" ? video.en.trim() : "";
 
@@ -314,15 +320,25 @@
       if (!japaneseName || !englishName) {
         throw new Error("Intro-video id " + id + " needs both ja and en names.");
       }
+      if (!Number.isInteger(video.commandId) || video.commandId < 1 || video.commandId > 24) {
+        throw new Error("Intro-video id " + id + " needs a commandId from 1 to 24.");
+      }
+      if (typeof video.color !== "string" || !/^#[0-9a-fA-F]{6}$/.test(video.color)) {
+        throw new Error("Intro-video id " + id + " needs a six-digit hex color.");
+      }
+      if (typeof video.enabled !== "boolean") {
+        throw new Error("Intro-video id " + id + " needs enabled: true or false.");
+      }
 
       seenIds[id] = true;
-      var defaultButton = introButtons[id - 1];
-      // Only spare button names can be changed through the JSON configuration.
-      configuredButtons[id - 1] = defaultButton.spare ? {
+      configuredButtons[id - 1] = {
         ja: japaneseName,
         en: englishName,
-        spare: true
-      } : defaultButton;
+        commandId: video.commandId,
+        color: video.color,
+        disabled: !video.enabled,
+        spare: id >= 21
+      };
     }
 
     introButtons = configuredButtons;
@@ -356,7 +372,7 @@
             throw new Error("HTTP status " + request.status);
           }
           applyIntroVideoConfig(parseIntroVideoConfig(request.responseText));
-          console.log("Introduction-video names loaded from bundled intro-videos.json.");
+          console.log("Introduction-video configuration loaded from bundled intro-videos.json.");
         } catch (error) {
           console.error("Invalid bundled intro-videos.json; built-in button names will be used: " + error.message);
         }
@@ -406,7 +422,7 @@
 
       try {
         applyIntroVideoConfig(parseIntroVideoConfig(content));
-        console.log("Introduction-video names loaded from " + EXTERNAL_INTRO_VIDEO_CONFIG_PATH + ".");
+        console.log("Introduction-video configuration loaded from " + EXTERNAL_INTRO_VIDEO_CONFIG_PATH + ".");
         callback();
       } catch (error) {
         console.error("Invalid external intro-videos.json; loading the bundled configuration: " + error.message);
@@ -1445,6 +1461,7 @@
     button.style.top = options.y + "px";
     button.style.width = options.width + "px";
     button.style.height = options.height + "px";
+    if (options.introColor) button.style.setProperty("--intro-button-color", options.introColor);
     if (Array.isArray(options.contentLines)) {
       for (var contentIndex = 0; contentIndex < options.contentLines.length; contentIndex += 1) {
         var contentLine = document.createElement("span");
@@ -1723,12 +1740,13 @@
           if (commandSent) return;
           commandSent = true;
           var prefix = udpCommand("videoPrefix", "PLAY_");
-          var videoNumber = itemIndex + 1;
+          var videoNumber = item.commandId;
           var formattedVideoNumber = videoNumber < 10 ? "0" + videoNumber : String(videoNumber);
           sendUdpCommand(prefix + formattedVideoNumber);
         }
 
         function selectIntroVideo() {
+          if (item.disabled) return false;
           if (selectionAccepted) return true;
           if (isVideoPlaying || currentPage !== "intro") return false;
           selectionAccepted = true;
@@ -1744,6 +1762,8 @@
 
         addButton({
           label: item.ja,
+          disabled: Boolean(item.disabled),
+          introColor: item.color,
           className: className,
           x: columns[column],
           y: rows[row],

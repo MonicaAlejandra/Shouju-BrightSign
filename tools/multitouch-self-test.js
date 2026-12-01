@@ -112,6 +112,22 @@ var context = {
   Buffer: Buffer,
   console: { log: function () {}, warn: function () {}, error: function () {} },
   Image: function () {},
+  XMLHttpRequest: process.env.TEST_BUNDLED_JSON === "1" ? function () {
+    this.open = function () {};
+    this.send = function () {
+      this.readyState = 4;
+      this.status = 200;
+      var loaded = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "intro-videos.json"), "utf8"));
+      if (process.env.TEST_CUSTOM_JSON === "1") {
+        loaded.videos[6].commandId = 24;
+        loaded.videos[6].ja = "幼児テスト";
+        loaded.videos[6].color = "#123ABC";
+        loaded.videos[7].enabled = false;
+      }
+      this.responseText = JSON.stringify(loaded);
+      this.onreadystatechange();
+    };
+  } : undefined,
   require: function (name) {
     if (name === "dgram") return mockDgram;
     throw new Error("Unexpected device module: " + name);
@@ -123,7 +139,7 @@ var context = {
   window: {
     BRIGHTSIGN_UDP_CONFIG: {
       enabled: true, ipAddress: "192.0.2.10", port: 5001, videoSendTrigger: "press",
-      pressVideoSendTiming: "crossfade-midpoint", receiveEnabled: false, commands: {}
+      pressVideoSendTiming: "crossfade-midpoint", receiveEnabled: false, commands: { videoPrefix: "BS_PLAY", videoStop: "BS_STOP", videoFinished: "BS_HOME" }
     },
     BRIGHTSIGN_PROJECTOR_CONFIG: {},
     BRIGHTSIGN_SWITCHER_CONFIG: {},
@@ -170,16 +186,48 @@ assert.strictEqual(introButtons[0].style.top, "131px");
 assert.strictEqual(introButtons[0].style.width, "283px");
 assert.strictEqual(introButtons[0].style.height, "84px");
 assert.strictEqual(introButtons[0].classList.contains("compact-title"), false);
-assert.strictEqual(introButtons[1].classList.contains("compact-title"), true);
+assert.strictEqual(introButtons[1].classList.contains("compact-title"), false);
 var finalRows = [
-  { ja: "大人用（日本語）", en: "Adult (Japanese)" },
-  { ja: "大人用（日本語短編）", en: "Adult (Japanese – Short)" },
-  { ja: "大人用（英語）", en: "Adult (English)" },
-  { ja: "子ども用", en: "Children" },
-  { ja: "予備（1）", en: "Spare (1)" },
-  { ja: "予備（2）", en: "Spare (2)" },
-  { ja: "予備（3）", en: "Spare (3)" },
-  { ja: "予備（4）", en: "Spare (4)" }
+  {
+    "ja": "韓国語",
+    "en": "Korean",
+    "commandId": 6
+  },
+  {
+    "ja": "タイ語",
+    "en": "Thai",
+    "commandId": 7
+  },
+  {
+    "ja": "インドネシア語",
+    "en": "Indonesian",
+    "commandId": 8
+  },
+  {
+    "ja": "ベトナム語",
+    "en": "Vietnamese",
+    "commandId": 9
+  },
+  {
+    "ja": "予備（1）",
+    "en": "Spare (1)",
+    "commandId": 21
+  },
+  {
+    "ja": "予備（2）",
+    "en": "Spare (2)",
+    "commandId": 22
+  },
+  {
+    "ja": "予備（3）",
+    "en": "Spare (3)",
+    "commandId": 23
+  },
+  {
+    "ja": "予備（4）",
+    "en": "Spare (4)",
+    "commandId": 24
+  }
 ];
 finalRows.forEach(function (expected, offset) {
   var button = introButtons[16 + offset];
@@ -220,7 +268,7 @@ assert.strictEqual(sentPackets.length, 0, "UDP must wait until the crossfade mid
 assert.strictEqual(elements["panel-image"].src, "assets/video-playback.png?v=20261006-2");
 var playbackLabel = elements.hotspots.querySelectorAll(".playback-label")[0];
 assert.strictEqual(playbackLabel.children.length, 1, "Playback must overlay only the selected title");
-assert.strictEqual(playbackLabel.children[0].textContent, "しょうゆの不思議");
+assert.strictEqual(playbackLabel.children[0].textContent, "大人（日本語）");
 var playbackStop = elements.hotspots.querySelectorAll(".playback-stop")[0];
 assert.strictEqual(playbackStop.style.left, "947px");
 assert.strictEqual(playbackStop.style.top, "630px");
@@ -237,11 +285,11 @@ introButtons[1].dispatch("pointerup", { pointerId: 6, pointerType: "touch", butt
 introButtons[1].dispatch("click");
 introButtons[2].dispatch("click");
 clock.advance(500);
-assert.deepStrictEqual(sentPackets, [{ payload: "PLAY_01", port: 5001, ipAddress: "192.0.2.10" }],
+assert.deepStrictEqual(sentPackets, [{ payload: "BS_PLAY17", port: 5001, ipAddress: "192.0.2.10" }],
   "Play UDP must send at the crossfade midpoint");
 assert.strictEqual(sentPackets.length, 1, "Rapid subsequent selections must not send additional play commands");
 assert.strictEqual(elements.hotspots.querySelectorAll(".playback-label")[0].children[0].textContent,
-  "しょうゆの不思議", "Rapid subsequent selections must preserve the first video's title");
+  "大人（日本語）", "Rapid subsequent selections must preserve the first video's title");
 assert.strictEqual(introButtons[0].classList.contains("pressed"), false, "Accepted button must clear red feedback");
 assert.strictEqual(introButtons[1].classList.contains("pressed"), false, "Subsequent button feedback must clear");
 
@@ -258,7 +306,7 @@ assert.strictEqual(sentPackets.length, 1, "Stop UDP must not send at the beginni
   clock.advance(72);
 assert.strictEqual(sentPackets.length, 1, "Stop UDP must remain pending before the crossfade midpoint");
 clock.advance(1);
-assert.deepStrictEqual(sentPackets[1], { payload: "STOP_VIDEO", port: 5001, ipAddress: "192.0.2.10" },
+assert.deepStrictEqual(sentPackets[1], { payload: "BS_STOP", port: 5001, ipAddress: "192.0.2.10" },
   "Stop UDP must send at the crossfade midpoint");
   clock.advance(149);
   assert.strictEqual(elements.stage.classList.contains("interaction-locked"), true,
@@ -274,13 +322,191 @@ finalRows.forEach(function (expected, offset) {
   button.dispatch("click");
   clock.advance(1000);
   var lastPacket = sentPackets[sentPackets.length - 1];
-  assert.strictEqual(lastPacket.payload, "PLAY_" + (17 + offset), "Video commands must follow position order");
+  assert.strictEqual(lastPacket.payload, "BS_PLAY" + String(expected.commandId).padStart(2, "0"), "Video commands must follow receiver IDs");
   var title = elements.hotspots.querySelectorAll(".playback-label")[0];
   assert.strictEqual(title.children[0].textContent, expected.ja, "Playback must use the selected title");
   var stopButton = elements.hotspots.querySelectorAll(".playback-stop")[0];
   stopButton.dispatch("pointerdown", { pointerId: 200 + offset, pointerType: "touch", buttons: 1 });
   clock.advance(1000);
-  assert.strictEqual(sentPackets[sentPackets.length - 1].payload, "STOP_VIDEO");
+  assert.strictEqual(sentPackets[sentPackets.length - 1].payload, "BS_STOP");
 });
 
 console.log("Multi-touch self-test passed: first-touch locking and video titles, styling, positions, and commands for buttons 17–24.");
+
+var revisedLayout = [
+  {
+    "ja": "大人（日本語）",
+    "en": "Adult (Japanese)",
+    "commandId": 17,
+    "disabled": false
+  },
+  {
+    "ja": "英語",
+    "en": "English",
+    "commandId": 4,
+    "disabled": false
+  },
+  {
+    "ja": "子ども",
+    "en": "Children",
+    "commandId": 20,
+    "disabled": false
+  },
+  {
+    "ja": "中国語",
+    "en": "Chinese",
+    "commandId": 5,
+    "disabled": false
+  },
+  {
+    "ja": "大人（短縮）",
+    "en": "Adult (Japanese – Short)",
+    "commandId": 18,
+    "disabled": false
+  },
+  {
+    "ja": "英語（短縮）",
+    "en": "English (Short)",
+    "commandId": 19,
+    "disabled": false
+  },
+  {
+    "ja": "幼児",
+    "en": "Preschool children",
+    "commandId": 2,
+    "disabled": false
+  },
+  {
+    "ja": "中国語（短縮）",
+    "en": "Chinese (Short)",
+    "commandId": 1,
+    "disabled": false
+  },
+  {
+    "ja": "日本語（英語字幕）",
+    "en": "Japanese (English subtitles)",
+    "commandId": 3,
+    "disabled": false
+  },
+  {
+    "ja": "タガログ語",
+    "en": "Tagalog",
+    "commandId": 10,
+    "disabled": false
+  },
+  {
+    "ja": "ドイツ語",
+    "en": "German",
+    "commandId": 11,
+    "disabled": false
+  },
+  {
+    "ja": "フランス語",
+    "en": "French",
+    "commandId": 12,
+    "disabled": false
+  },
+  {
+    "ja": "イタリア語",
+    "en": "Italian",
+    "commandId": 13,
+    "disabled": false
+  },
+  {
+    "ja": "スペイン語",
+    "en": "Spanish",
+    "commandId": 14,
+    "disabled": false
+  },
+  {
+    "ja": "ロシア語",
+    "en": "Russian",
+    "commandId": 15,
+    "disabled": false
+  },
+  {
+    "ja": "ポルトガル語",
+    "en": "Portuguese",
+    "commandId": 16,
+    "disabled": false
+  },
+  {
+    "ja": "韓国語",
+    "en": "Korean",
+    "commandId": 6,
+    "disabled": false
+  },
+  {
+    "ja": "タイ語",
+    "en": "Thai",
+    "commandId": 7,
+    "disabled": false
+  },
+  {
+    "ja": "インドネシア語",
+    "en": "Indonesian",
+    "commandId": 8,
+    "disabled": false
+  },
+  {
+    "ja": "ベトナム語",
+    "en": "Vietnamese",
+    "commandId": 9,
+    "disabled": false
+  },
+  {
+    "ja": "予備（1）",
+    "en": "Spare (1)",
+    "commandId": 21,
+    "disabled": false
+  },
+  {
+    "ja": "予備（2）",
+    "en": "Spare (2)",
+    "commandId": 22,
+    "disabled": false
+  },
+  {
+    "ja": "予備（3）",
+    "en": "Spare (3)",
+    "commandId": 23,
+    "disabled": false
+  },
+  {
+    "ja": "予備（4）",
+    "en": "Spare (4)",
+    "commandId": 24,
+    "disabled": false
+  }
+];
+if (process.env.TEST_CUSTOM_JSON === "1") {
+  revisedLayout[6].commandId = 24;
+  revisedLayout[6].ja = "幼児テスト";
+  revisedLayout[7].disabled = true;
+}
+revisedLayout.forEach(function (expected, index) {
+  var button = elements.hotspots.querySelectorAll(".intro-button")[index];
+  assert.strictEqual(button.attributes["aria-label"], expected.ja);
+  assert.strictEqual(button.children[1].textContent, expected.en);
+  assert.strictEqual(button.style.left, ["49px", "349px", "648px", "948px"][index % 4]);
+  assert.strictEqual(button.style.top, (131 + 100 * Math.floor(index / 4)) + "px");
+  assert.strictEqual(button.disabled, expected.disabled);
+  if (process.env.TEST_CUSTOM_JSON === "1" && index === 6) assert.strictEqual(button.style["--intro-button-color"], "#123ABC");
+  var before = sentPackets.length;
+  button.dispatch("pointerdown", { pointerId: 300 + index, pointerType: "touch", buttons: 1 });
+  button.dispatch("pointerup", { pointerId: 300 + index, pointerType: "touch", buttons: 0 });
+  button.dispatch("click");
+  clock.advance(1000);
+  if (expected.disabled) {
+    assert.strictEqual(sentPackets.length, before);
+    assert.strictEqual(context.window.BRIGHTSIGN_PANEL.videoIsPlaying(), false);
+    return;
+  }
+  assert.strictEqual(sentPackets.length, before + 1);
+  assert.strictEqual(sentPackets[before].payload, "BS_PLAY" + String(expected.commandId).padStart(2, "0"));
+  assert.strictEqual(elements.hotspots.querySelectorAll(".playback-label")[0].children[0].textContent, expected.ja);
+  context.window.BRIGHTSIGN_PANEL.receiveCommand("BS_HOME");
+  clock.advance(1000);
+  assert.strictEqual(context.window.BRIGHTSIGN_PANEL.videoIsPlaying(), false);
+});
+console.log("Revised layout: all 24 positions, command mappings including preschool, playback titles and BS_HOME verified.");

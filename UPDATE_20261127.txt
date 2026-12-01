@@ -1,0 +1,53 @@
+Kikkoman TouchPanel update — 2026-11-27
+
+CONFIGURATION AND COLOR REVISION
+All 24 buttons are editable via schemaVersion 2 intro-videos.json: position id, ja, en, commandId, color, enabled. Preschool is enabled. Old name-only JSON is rejected; replace any SD-root copy.
+The fifth-row buttons (positions 17-20) now use the same orange #ffb300 as the other introduction-video buttons. Spare buttons remain blue; UDP mapping is unchanged. The stylesheet cache version has been incremented.
+
+INSTALL
+1. Back up the original BrightSign_TouchPanel folder.
+2. Extract this ZIP INTO the original BrightSign_TouchPanel folder (replace the matching files).
+3. Keep the existing assets, fonts, media, device configuration files and project .bpfx.
+4. Open index.html in Chrome/Edge. To test bundled JSON, run `py -m http.server 8000 --bind 127.0.0.1` from the original folder, then open http://127.0.0.1:8000/ .
+5. In BrightAuthor:connected, verify that Theater_TouchPanel.bpfx references the updated local index.html and republish to a test SD card. Its original path is C:\res\Kikkoman\02_TouchPanel\BrightSign_TouchPanel\index.html.
+6. If SD-root intro-videos.json is used, back it up and replace it with the revised JSON (preserve any customer-customized spare names if needed); reboot.
+
+VIDEO MAPPING
+Display position != receiver command ID. Existing IP, UDP ports, timing, BS_STOP and BS_HOME unchanged.
+The circled IDs in the reference image are treated as original receiver video IDs.
+01: 大人（日本語） / Adult (Japanese) -> BS_PLAY17
+02: 英語 / English -> BS_PLAY04
+03: 子ども / Children -> BS_PLAY20
+04: 中国語 / Chinese -> BS_PLAY05
+05: 大人（短縮） / Adult (Japanese – Short) -> BS_PLAY18
+06: 英語（短縮） / English (Short) -> BS_PLAY19
+07: 幼児 / Preschool children -> BS_PLAY02 (receiver assignment unconfirmed)
+08: 中国語（短縮） / Chinese (Short) -> BS_PLAY01
+09: 日本語（英語字幕） / Japanese (English subtitles) -> BS_PLAY03
+10: タガログ語 / Tagalog -> BS_PLAY10
+11: ドイツ語 / German -> BS_PLAY11
+12: フランス語 / French -> BS_PLAY12
+13: イタリア語 / Italian -> BS_PLAY13
+14: スペイン語 / Spanish -> BS_PLAY14
+15: ロシア語 / Russian -> BS_PLAY15
+16: ポルトガル語 / Portuguese -> BS_PLAY16
+17: 韓国語 / Korean -> BS_PLAY06
+18: タイ語 / Thai -> BS_PLAY07
+19: インドネシア語 / Indonesian -> BS_PLAY08
+20: ベトナム語 / Vietnamese -> BS_PLAY09
+21: 予備（1） / Spare (1) -> BS_PLAY21
+22: 予備（2） / Spare (2) -> BS_PLAY22
+23: 予備（3） / Spare (3) -> BS_PLAY23
+24: 予備（4） / Spare (4) -> BS_PLAY24
+
+CONFIRM BEFORE RELEASE
+- BS_PLAY01: replace existing しょうゆの不思議 with the new Chinese short video on receiver.
+- BS_PLAY03: verify Japanese with English subtitles.
+- BS_PLAY19: verify English short video (previously Adult English).
+- Preschool: enabled using BS_PLAY02. Confirm that the receiver maps it to the preschool video.
+- The receiver-side presentation and video files were not provided. Actual playback on the hardware is not verified.
+- The included tools/ tests are for the root app.js; the older duplicate prototype inside tools/ is not the published site and was not modified.
+
+TESTS
+See the included tools/ self-tests. Physical BrightSign playback has not been tested.
+Verified in Node.js: syntax, external configuration priority, all 24 configurable labels/colors/status, rejection of invalid and legacy JSON, built-in fallback, all 24 default and bundled UDP mappings, customized command ID and disabled status, playback titles, BS_HOME, multi-touch and UI configuration. Hardware remains untested.
